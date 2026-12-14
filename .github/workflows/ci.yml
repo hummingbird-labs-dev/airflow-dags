@@ -19,8 +19,7 @@ jobs:
       # Same Airflow version and provider set as the cluster (chart 1.22 -> apache/airflow:3.2.2)
       - name: Install Airflow (constrained) and tooling
         run: |
-          pip install "apache-airflow==3.2.2" "apache-airflow-providers-postgres==6.7.0" \
-            "apache-airflow-providers-http==6.0.2" pytest ruff \
+          pip install "apache-airflow==3.2.2" "apache-airflow-providers-cncf-kubernetes" pytest ruff \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt"
       - name: Lint
         run: ruff check .

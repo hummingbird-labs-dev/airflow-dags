@@ -1,14 +1,14 @@
-"""Daily YNAB transactions -> warehouse ``ynab`` schema. Logic lives in pipelines/ynab."""
+"""Daily YNAB transactions -> warehouse. Runs the etl-ynab image; all logic lives in that repo."""
 from __future__ import annotations
 
-from datetime import timedelta
-
 import pendulum
-from airflow.sdk import Variable, dag, task
-from airflow.sdk.bases.hook import BaseHook
+from airflow.sdk import dag
 
-from common.db import warehouse_connection
-from pipelines.ynab import pipeline
+from common.k8s import DEFAULT_ARGS, image, pipeline_pod
+
+# Pin a published tag from etl-ynab CI (1.0.<run> or sha-<commit>) and bump it with a commit here.
+# "latest" is only a bootstrap value until a pinned tag exists, hence pull policy Always.
+IMAGE = image("etl-ynab", "latest")
 
 
 @dag(
@@ -17,23 +17,12 @@ from pipelines.ynab import pipeline
     start_date=pendulum.datetime(2025, 1, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 3, "retry_delay": timedelta(minutes=5), "retry_exponential_backoff": True},
+    default_args=DEFAULT_ARGS,
     tags=["ynab", "etl"],
 )
 def ynab_transactions():
-    @task
-    def migrate() -> list[str]:
-        with warehouse_connection() as conn:
-            return pipeline.migrate(conn)
-
-    @task
-    def sync() -> dict:
-        token = BaseHook.get_connection("ynab_api").password
-        budget_id = Variable.get("YNAB_BUDGET_ID", default="last-used")
-        with warehouse_connection() as conn:
-            return pipeline.sync_transactions(conn, token, budget_id)
-
-    migrate() >> sync()
+    # Env (WAREHOUSE_DB_URL, YNAB_API_TOKEN, YNAB_BUDGET_ID) comes from the `etl-ynab` Secret in `jobs`.
+    pipeline_pod("sync", IMAGE, secret_name="etl-ynab", arguments=["sync"], image_pull_policy="Always")
 
 
 ynab_transactions()

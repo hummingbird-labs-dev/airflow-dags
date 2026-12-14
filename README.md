@@ -1,50 +1,46 @@
 # airflow-dags
 
-DAGs and ETL pipelines for the Hummingbird Labs Airflow (Airflow 3, `backing-services` namespace). Airflow syncs this repo with git-sync (`main`, DAG folder `dags/`); `platform` sets `PYTHONPATH` so `common` and `pipelines` import from the repo root. System design lives in the [`architecture`](https://github.com/hummingbird-labs-dev/architecture) repo.
+Thin DAG definitions for the Hummingbird Labs Airflow (Airflow 3, `backing-services` namespace). Airflow syncs this repo with git-sync (`main`, DAG folder `dags/`; `PYTHONPATH` is the repo root so `common` imports). System design lives in the [`architecture`](https://github.com/hummingbird-labs-dev/architecture) repo.
 
-## Layout
+## Pattern: one repo and one image per pipeline
+
+Pipeline code does **not** live here. Each pipeline is its own public repo (`etl-<name>`, e.g. [etl-ynab](https://github.com/hummingbird-labs-dev/etl-ynab)) with a CLI, tests, migrations and a Dockerfile; its CI pushes `registry.lan.hummingbirdlabs.dev/etl-<name>` (tags `1.0.<run>`, `sha-<commit>`, `latest`). A DAG here only schedules a `KubernetesPodOperator` pod running that image in the `jobs` namespace. Dependencies therefore never conflict with Airflow's own image, and Airflow holds no pipeline credentials.
 
 ```text
-dags/                 thin DAG files only: schedule, retries, task wiring
-common/               shared helpers (warehouse connection, migrations, state, HTTP session)
-pipelines/<name>/     client (extract), transform (pure), load (upserts), pipeline (orchestration), sql/ migrations
-sql/                  one-time warehouse bootstrap (database + role)
-tests/                pytest unit tests + DAG import/convention test
+dags/             one thin file per pipeline: schedule, retries, pod wiring
+common/k8s.py     shared conventions: pod helper (restricted pod security, env from Secret), registry, default_args
+sql/              one-time warehouse bootstrap (database + role)
+tests/            helper tests + DAG import/convention test
 ```
 
-Adding a pipeline: create `pipelines/<name>/` with its own `sql/NNN_*.sql` migrations and its own schema, add a thin `dags/<name>.py`, add tests. Reuse `common.db` for connections, migrations (`etl.schema_migrations`) and incremental state (`etl.sync_state`).
+DAG conventions (enforced by `tests/test_dags.py`): `catchup=False`, at least one retry, tags.
 
-## Dependencies
+## Adding a new pipeline
 
-Only what the stock `apache/airflow:3.2.2` image ships (requests, Postgres/HTTP providers, psycopg2), so no custom image is needed. A pipeline that needs heavy or conflicting dependencies should move to a `KubernetesPodOperator` task with its own per-pipeline image; the `pipelines/<name>` logic stays the same.
+1. Create `hummingbird-labs-dev/etl-<name>` (copy [etl-ynab](https://github.com/hummingbird-labs-dev/etl-ynab): `python -m etl_<name> {migrate,sync}`, own schema + `sql/NNN_*.sql` migrations, tests, Dockerfile with a non-root user, CI).
+2. In `platform`, add the pipeline's `InfisicalStaticSecret` to `applications/jobs/` producing Secret `etl-<name>` in namespace `jobs` (env vars the CLI reads).
+3. Add `dags/<name>.py`:
+
+```python
+IMAGE = image("etl-<name>", "1.0.7")  # pinned published tag; bump with a commit
+...
+pipeline_pod("sync", IMAGE, secret_name="etl-<name>", arguments=["sync"])
+```
+
+4. `ruff check . && pytest`, merge to `main`; git-sync picks it up within a minute.
+
+## Image tag pinning
+
+Pin a specific `1.0.<run>` or `sha-<commit>` tag in the DAG file so a DAG change is a reviewable commit and rollbacks are a revert. `latest` is only a bootstrap value before the first pinned tag exists (use pull policy `Always` with it, as `ynab_transactions` does).
 
 ## Warehouse
 
-Pipelines write to the `warehouse` database (never Airflow's metadata DB) as role `etl`, which owns the database. One-time bootstrap: see `sql/bootstrap_warehouse.sql`. Schemas are created by migrations; `etl` holds bookkeeping tables.
-
-## Credentials
-
-Airflow gets them from Infisical via the `airflow-connections` secret in `platform`, exposed as env vars:
-
-| Airflow object | Env var | Infisical keys |
-| --- | --- | --- |
-| Connection `warehouse_db` | `AIRFLOW_CONN_WAREHOUSE_DB` | `WAREHOUSE_DB_PASSWORD` |
-| Connection `ynab_api` | `AIRFLOW_CONN_YNAB_API` | `YNAB_API_TOKEN` |
-| Variable `YNAB_BUDGET_ID` | `AIRFLOW_VAR_YNAB_BUDGET_ID` | `YNAB_BUDGET_ID` (optional, default `last-used`) |
-
-## YNAB transactions (`ynab_transactions`, daily 06:00 UTC)
-
-1. `migrate` applies pending SQL migrations.
-2. `sync` calls YNAB with `last_knowledge_of_server` (delta), upserts `ynab.transactions` / `ynab.subtransactions` (amounts in milliunits, deletions kept as `deleted = true`), and stores the new `server_knowledge` in `etl.sync_state` **in the same transaction**. The first run is a full load; re-runs are idempotent.
-
-Full reload: `DELETE FROM etl.sync_state WHERE pipeline = 'ynab';` then trigger the DAG.
+Pipelines write to the `warehouse` database (never Airflow's metadata DB) as role `etl`, which owns it. One-time bootstrap: `sql/bootstrap_warehouse.sql`. Each pipeline owns its schema via its own migrations; bookkeeping lives in schema `etl`.
 
 ## Development
 
 ```bash
-pip install "apache-airflow==3.2.2" apache-airflow-providers-postgres apache-airflow-providers-http pytest ruff \
+pip install "apache-airflow==3.2.2" apache-airflow-providers-cncf-kubernetes pytest ruff \
   --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt
 ruff check . && pytest
 ```
-
-CI runs the same on pull requests and `main`.
