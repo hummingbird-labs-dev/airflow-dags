@@ -1,7 +1,7 @@
 -- One-time bootstrap for the ETL warehouse. Run as the Postgres superuser; the
 -- password is substituted by psql (-v), never committed.
 --
---   kubectl exec -i -n backing-services postgresql-0 -- \
+--   kubectl exec -i -n platform-services postgresql-0 -- \
 --     psql -U postgres -v etl_password="'<WAREHOUSE_DB_PASSWORD>'" -f - < sql/bootstrap_warehouse.sql
 --
 -- Re-running is safe. The `etl` role owns the database, so pipelines create their

@@ -1,6 +1,6 @@
 # airflow-dags
 
-Thin DAG definitions for the Hummingbird Labs Airflow (Airflow 3, `backing-services` namespace). Airflow syncs this repo with git-sync (`main`, DAG folder `dags/`; `PYTHONPATH` is the repo root so `common` imports). System design lives in the [`architecture`](https://github.com/hummingbird-labs-dev/architecture) repo.
+Thin DAG definitions for the Hummingbird Labs Airflow (Airflow 3, `platform-services` namespace). Airflow syncs this repo with git-sync (`main`, DAG folder `dags/`; `PYTHONPATH` is the repo root so `common` imports). System design lives in the [`architecture`](https://github.com/hummingbird-labs-dev/architecture) repo.
 
 ## Pattern: one repo and one image per pipeline
 
