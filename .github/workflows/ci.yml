@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Same Airflow version and provider set as the cluster (chart 1.22 -> apache/airflow:3.2.2)
+      - name: Install Airflow (constrained) and tooling
+        run: |
+          pip install "apache-airflow==3.2.2" "apache-airflow-providers-postgres==6.7.0" \
+            "apache-airflow-providers-http==6.0.2" pytest ruff \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt"
+      - name: Lint
+        run: ruff check .
+      - name: Unit tests and DAG import test
+        run: pytest -q
