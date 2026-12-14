@@ -37,6 +37,8 @@ def pipeline_pod(
         image_pull_policy=image_pull_policy,
         arguments=arguments or [],
         env_from=[k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret_name))],
+        # ndots=1: external names (api.ynab.com) must not hit the LAN wildcard search domain
+        dns_config=k8s.V1PodDNSConfig(options=[k8s.V1PodDNSConfigOption(name="ndots", value="1")]),
         security_context=k8s.V1PodSecurityContext(
             run_as_non_root=True,
             run_as_user=10001,
