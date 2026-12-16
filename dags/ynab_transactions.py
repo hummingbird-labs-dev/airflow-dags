@@ -6,9 +6,8 @@ from airflow.sdk import dag
 
 from common.k8s import DEFAULT_ARGS, image, pipeline_pod
 
-# Pin a published tag from etl-ynab CI (1.0.<run> or sha-<commit>) and bump it with a commit here.
-# "latest" is only a bootstrap value until a pinned tag exists, hence pull policy Always.
-IMAGE = image("etl-ynab", "latest")
+# Pinned tag from etl-ynab CI (1.0.<run> or sha-<commit>); bump it with a commit here.
+IMAGE = image("etl-ynab", "1.0.2")
 
 
 @dag(
@@ -21,8 +20,11 @@ IMAGE = image("etl-ynab", "latest")
     tags=["ynab", "etl"],
 )
 def ynab_transactions():
-    # Env (WAREHOUSE_DB_URL, YNAB_API_TOKEN, YNAB_BUDGET_ID) comes from the `etl-ynab` Secret in `jobs`.
-    pipeline_pod("sync", IMAGE, secret_name="etl-ynab", arguments=["sync"], image_pull_policy="Always")
+    # Non-secret settings come from the `etl-ynab` ConfigMap in `jobs`; the pod fetches its secrets from
+    # Infisical at runtime, authenticating with the `etl-ynab` ServiceAccount token.
+    pipeline_pod(
+        "sync", IMAGE, config_map_name="etl-ynab", service_account_name="etl-ynab", arguments=["sync"]
+    )
 
 
 ynab_transactions()
