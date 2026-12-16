@@ -20,11 +20,9 @@ IMAGE = image("etl-ynab", "1.0.2")
     tags=["ynab", "etl"],
 )
 def ynab_transactions():
-    # Non-secret settings come from the `etl-ynab` ConfigMap in `jobs`; the pod fetches its secrets from
-    # Infisical at runtime, authenticating with the `etl-ynab` ServiceAccount token.
-    pipeline_pod(
-        "sync", IMAGE, config_map_name="etl-ynab", service_account_name="etl-ynab", arguments=["sync"]
-    )
+    # TEMPORARY: Infisical runtime auth (config_map_name="etl-ynab", service_account_name="etl-ynab") returned
+    # HTTP 401 at login; env comes from the `etl-ynab` Secret in `jobs` until the identity is fixed.
+    pipeline_pod("sync", IMAGE, secret_name="etl-ynab", arguments=["sync"])
 
 
 ynab_transactions()
