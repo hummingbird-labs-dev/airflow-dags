@@ -24,19 +24,32 @@ def image(name: str, tag: str) -> str:
 def pipeline_pod(
     task_id: str,
     image_ref: str,
-    secret_name: str,
+    secret_name: str | None = None,
     arguments: list[str] | None = None,
     image_pull_policy: str = "IfNotPresent",
+    config_map_name: str | None = None,
+    service_account_name: str | None = None,
     **kwargs,
 ) -> KubernetesPodOperator:
-    """Pod that satisfies the ``restricted`` Pod Security level, with env from a ``jobs`` Secret."""
+    """Pod that satisfies the ``restricted`` Pod Security level.
+
+    Env comes from an optional ``jobs`` Secret and/or ConfigMap. Pipelines that read their own secrets
+    from Infisical use ``config_map_name`` (non-secret settings) plus a ``service_account_name`` whose
+    token authenticates them to Infisical.
+    """
+    env_from = []
+    if secret_name:
+        env_from.append(k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret_name)))
+    if config_map_name:
+        env_from.append(k8s.V1EnvFromSource(config_map_ref=k8s.V1ConfigMapEnvSource(name=config_map_name)))
     return KubernetesPodOperator(
         task_id=task_id,
         namespace=JOBS_NAMESPACE,
         image=image_ref,
         image_pull_policy=image_pull_policy,
         arguments=arguments or [],
-        env_from=[k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret_name))],
+        env_from=env_from,
+        service_account_name=service_account_name,
         # ndots=1: external names (api.ynab.com) must not hit the LAN wildcard search domain
         dns_config=k8s.V1PodDNSConfig(options=[k8s.V1PodDNSConfigOption(name="ndots", value="1")]),
         security_context=k8s.V1PodSecurityContext(

@@ -8,7 +8,7 @@ Pipeline code does **not** live here. Each pipeline is its own public repo (`etl
 
 ```text
 dags/             one thin file per pipeline: schedule, retries, pod wiring
-common/k8s.py     shared conventions: pod helper (restricted pod security, env from Secret), registry, default_args
+common/k8s.py     shared conventions: pod helper (restricted pod security, env from Secret/ConfigMap, optional ServiceAccount), registry, default_args
 sql/              one-time warehouse bootstrap (database + role)
 tests/            helper tests + DAG import/convention test
 ```
@@ -18,13 +18,13 @@ DAG conventions (enforced by `tests/test_dags.py`): `catchup=False`, at least on
 ## Adding a new pipeline
 
 1. Create `hummingbird-labs-dev/etl-<name>` (copy [etl-ynab](https://github.com/hummingbird-labs-dev/etl-ynab): `python -m etl_<name> {migrate,sync}`, own schema + `sql/NNN_*.sql` migrations, tests, Dockerfile with a non-root user, CI).
-2. In `platform`, add the pipeline's `InfisicalStaticSecret` to `applications/jobs/` producing Secret `etl-<name>` in namespace `jobs` (env vars the CLI reads).
+2. Secrets: preferred is runtime lookup. The pipeline reads its own secrets from Infisical (Kubernetes Auth, see etl-ynab `config.py`); in `platform` add a ServiceAccount, auth-delegator binding and non-secret ConfigMap `etl-<name>` in `applications/jobs/`. Legacy alternative: an `InfisicalStaticSecret` producing Secret `etl-<name>`.
 3. Add `dags/<name>.py`:
 
 ```python
 IMAGE = image("etl-<name>", "1.0.7")  # pinned published tag; bump with a commit
 ...
-pipeline_pod("sync", IMAGE, secret_name="etl-<name>", arguments=["sync"])
+pipeline_pod("sync", IMAGE, config_map_name="etl-<name>", service_account_name="etl-<name>", arguments=["sync"])
 ```
 
 4. `ruff check . && pytest`, merge to `main`; git-sync picks it up within a minute.

@@ -12,3 +12,9 @@ def test_pipeline_pod_is_restricted_and_in_jobs_namespace():
     assert op.security_context.run_as_non_root is True
     assert op.container_security_context.allow_privilege_escalation is False
     assert op.env_from[0].secret_ref.name == "s"
+
+
+def test_pipeline_pod_infisical_style_uses_config_map_and_service_account():
+    op = pipeline_pod("t", "img:1", config_map_name="cm", service_account_name="sa")
+    assert len(op.env_from) == 1 and op.env_from[0].config_map_ref.name == "cm"
+    assert op.service_account_name == "sa"
