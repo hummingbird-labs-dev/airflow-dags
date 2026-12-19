@@ -9,7 +9,7 @@ from common.k8s import DEFAULT_ARGS, image, pipeline_pod
 # Pinned tag from etl-ynab CI (1.0.<run> or sha-<commit>); bump it with a commit here.
 IMAGE = image("etl-ynab", "1.0.2")
 
-YNAB_TRANSACTIONS = Asset("postgres://warehouse/ynab/transactions")
+YNAB_TRANSACTIONS = Asset("postgres://postgresql.platform-services:5432/warehouse/ynab/transactions")
 
 
 @dag(

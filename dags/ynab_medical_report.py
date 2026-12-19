@@ -10,7 +10,7 @@ from common.k8s import DEFAULT_ARGS, image, pipeline_pod
 IMAGE = image("etl-hsa-reports", "1.0.1")
 
 # Updated by ynab_transactions; the report runs whenever a sync finishes successfully.
-YNAB_TRANSACTIONS = Asset("postgres://warehouse/ynab/transactions")
+YNAB_TRANSACTIONS = Asset("postgres://postgresql.platform-services:5432/warehouse/ynab/transactions")
 
 
 @dag(
