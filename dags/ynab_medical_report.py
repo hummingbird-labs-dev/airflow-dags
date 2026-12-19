@@ -6,8 +6,8 @@ from airflow.sdk import Asset, dag
 
 from common.k8s import DEFAULT_ARGS, image, pipeline_pod
 
-# Same image as ynab_transactions (the `report` command); bump both together.
-IMAGE = image("etl-ynab", "1.0.2")
+# Pinned tag from etl-hsa-reports CI (1.0.<run> or sha-<commit>); bump it with a commit here.
+IMAGE = image("etl-hsa-reports", "1.0.1")
 
 # Updated by ynab_transactions; the report runs whenever a sync finishes successfully.
 YNAB_TRANSACTIONS = Asset("postgres://warehouse/ynab/transactions")
@@ -23,8 +23,8 @@ YNAB_TRANSACTIONS = Asset("postgres://warehouse/ynab/transactions")
     tags=["ynab", "report"],
 )
 def ynab_medical_report():
-    # Needs SMTP_* and REPORT_TO in the `etl-ynab` Secret on top of the DB settings.
-    pipeline_pod("report", IMAGE, secret_name="etl-ynab", arguments=["report"])
+    # Env (DB role hsa_reports, SMTP_*, REPORT_TO) comes from the `etl-hsa-reports` Secret in `jobs`.
+    pipeline_pod("medical", IMAGE, secret_name="etl-hsa-reports", arguments=["medical"])
 
 
 ynab_medical_report()
