@@ -7,7 +7,7 @@ from airflow.sdk import Asset, dag
 from common.k8s import DEFAULT_ARGS, image, pipeline_pod
 
 # Pinned tag from etl-hsa-reports CI (1.0.<run> or sha-<commit>); bump it with a commit here.
-IMAGE = image("etl-hsa-reports", "1.0.1")
+IMAGE = image("etl-hsa-reports", "1.0.2")
 
 # Updated by ynab_transactions; the report runs whenever a sync finishes successfully.
 YNAB_TRANSACTIONS = Asset("postgres://postgresql.platform-services:5432/warehouse/ynab/transactions")
