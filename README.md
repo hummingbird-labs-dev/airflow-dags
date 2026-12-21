@@ -18,7 +18,7 @@ DAG conventions (enforced by `tests/test_dags.py`): `catchup=False`, at least on
 ## Adding a new pipeline
 
 1. Create `hummingbird-labs-dev/etl-<name>` (copy [etl-ynab](https://github.com/hummingbird-labs-dev/etl-ynab): `python -m etl_<name> {migrate,sync}`, own schema + `sql/NNN_*.sql` migrations, tests, Dockerfile with a non-root user, CI).
-2. Secrets: preferred is runtime lookup. The pipeline reads its own secrets from Infisical (Kubernetes Auth, see etl-ynab `config.py`); in `platform` add a ServiceAccount, auth-delegator binding and non-secret ConfigMap `etl-<name>` in `applications/jobs/`. Legacy alternative: an `InfisicalStaticSecret` producing Secret `etl-<name>`.
+2. Secrets: the shared warehouse connection is Secret `warehouse-db` (and ConfigMap/ServiceAccount `warehouse` for runtime Infisical login), owned by `platform`. Pipeline-specific secrets are owned by the pipeline repo: its CI applies an `InfisicalStaticSecret` producing Secret `etl-<name>` into `jobs` (see etl-ynab `deploy/`). Preferred long-term is runtime lookup (the pipeline reads its own secrets from Infisical with Kubernetes Auth, see etl-ynab `config.py`).
 3. Add `dags/<name>.py`:
 
 ```python

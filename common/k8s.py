@@ -24,7 +24,7 @@ def image(name: str, tag: str) -> str:
 def pipeline_pod(
     task_id: str,
     image_ref: str,
-    secret_name: str | None = None,
+    secret_name: str | list[str] | tuple[str, ...] | None = None,
     arguments: list[str] | None = None,
     image_pull_policy: str = "IfNotPresent",
     config_map_name: str | None = None,
@@ -33,13 +33,14 @@ def pipeline_pod(
 ) -> KubernetesPodOperator:
     """Pod that satisfies the ``restricted`` Pod Security level.
 
-    Env comes from an optional ``jobs`` Secret and/or ConfigMap. Pipelines that read their own secrets
+    Env comes from optional ``jobs`` Secret(s) (one name or a list; later ones win) and/or a ConfigMap. Pipelines that read their own secrets
     from Infisical use ``config_map_name`` (non-secret settings) plus a ``service_account_name`` whose
     token authenticates them to Infisical.
     """
     env_from = []
-    if secret_name:
-        env_from.append(k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=secret_name)))
+    secret_names = [secret_name] if isinstance(secret_name, str) else list(secret_name or [])
+    for name in secret_names:
+        env_from.append(k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=name)))
     if config_map_name:
         env_from.append(k8s.V1EnvFromSource(config_map_ref=k8s.V1ConfigMapEnvSource(name=config_map_name)))
     return KubernetesPodOperator(

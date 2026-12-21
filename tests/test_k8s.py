@@ -18,3 +18,8 @@ def test_pipeline_pod_infisical_style_uses_config_map_and_service_account():
     op = pipeline_pod("t", "img:1", config_map_name="cm", service_account_name="sa")
     assert len(op.env_from) == 1 and op.env_from[0].config_map_ref.name == "cm"
     assert op.service_account_name == "sa"
+
+
+def test_pipeline_pod_accepts_several_secrets_in_order():
+    op = pipeline_pod("t", "img:1", secret_name=["warehouse-db", "etl-x"])
+    assert [e.secret_ref.name for e in op.env_from] == ["warehouse-db", "etl-x"]
