@@ -22,9 +22,12 @@ YNAB_TRANSACTIONS = Asset("postgres://postgresql.platform-services:5432/warehous
     tags=["ynab", "etl"],
 )
 def ynab_transactions():
-    # TEMPORARY: Infisical runtime auth (config_map_name="etl-ynab", service_account_name="etl-ynab") returned
-    # HTTP 401 at login; env comes from the `etl-ynab` Secret in `jobs` until the identity is fixed.
-    pipeline_pod("sync", IMAGE, secret_name="etl-ynab", arguments=["sync"], outlets=[YNAB_TRANSACTIONS])
+    # TEMPORARY: Infisical runtime auth (config_map_name="warehouse", service_account_name="warehouse") returned
+    # HTTP 401 at login; env comes from the shared `warehouse-db` Secret plus the pipeline's own `etl-ynab`
+    # Secret (synced by the etl-ynab repo's CI) until the identity is fixed.
+    pipeline_pod(
+        "sync", IMAGE, secret_name=["warehouse-db", "etl-ynab"], arguments=["sync"], outlets=[YNAB_TRANSACTIONS]
+    )
 
 
 ynab_transactions()
